@@ -51,6 +51,7 @@ body.rating header,body.rating main{display:none}
 .pbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.pbar i{display:block;height:100%;background:var(--turf);transition:width .2s}
 .art{flex:1;min-height:0;position:relative;border-radius:18px;background:linear-gradient(180deg,var(--turf2),var(--card));border:2px dashed var(--line);cursor:pointer;width:100%;padding:0;overflow:hidden}
 .art.has{border-style:solid}
+.art iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
 .art img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;padding:8px}
 .art .empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px;padding:16px;text-align:center}
 .art .chg{position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,.5);color:#fff;border-radius:8px;padding:3px 9px;font-size:12px}
@@ -133,7 +134,7 @@ body.rating header,body.rating main{display:none}
     <button class="mini" id="toRes2">Results</button>
   </div>
   <div class="pbar"><i id="pfill"></i></div>
-  <button class="art" id="art" aria-label="Full-body art"></button>
+  <div class="art" id="art" role="button" tabindex="0" aria-label="Full-body art"></div>
   <input type="file" id="file" accept="image/*" class="hide">
   <form class="vadd hide" id="vadd"><input id="vurl" inputmode="url" autocomplete="off" placeholder="Paste the YouTube Short link"><button class="btn" type="submit">Save</button></form>
   <div>
