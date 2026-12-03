@@ -355,6 +355,7 @@ function ranked(){
   return S.umas.map((u,ix)=>({...u,ix,t:Math.round(ascore(u)*100)/100})).sort((a,b)=>b.t-a.t||val(b,'uniq')-val(a,'uniq')||val(b,'art')-val(a,'art')||val(b,'g1')-val(a,'g1'));
 }
 function results(){
+  if(!(S.chk&&S.chk.applied&&!S.chk.undone)&&S.umas.some(done)){for(const u of S.umas)u.a=null;normalize()}
   const R=ranked();
   const left=S.umas.filter(u=>!done(u)).length;
   $('calib').innerHTML=S.off?`Each category is shifted so it averages 3 (now: ${CATS.map(c=>`${c.n} ${f2(avg(c.k))}`).join(' · ')}). Bars show the adjusted 1–5 value; the big number is the weighted total. Sanity checks only adjust values when a pick disagrees with them — boundary hits so far: <b>${S.hits||0}</b> of ${HITS}${(S.hits||0)>=HITS?' (calibration done)':''}.`:'';
