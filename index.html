@@ -280,8 +280,8 @@ function rate(){
   }else{
     $('outfit').textContent=[u.outfit,`${S.i+1}/${n}`].filter(Boolean).join(' · ');
     $('pfill').style.width=((S.i*4+S.step)/(n*4)*100)+'%';}
-  const a=$('art'),im=src(u),showVid=S.step>0&&u.vid,mk=(C()?'c':'n')+label(u)+(showVid?'v':'a');
-  $('vadd').classList.toggle('hide',!(S.step>0&&!u.vid));
+  const a=$('art'),im=src(u),showVid=!!u.vid,mk=(C()?'c':'n')+label(u)+(showVid?'v':'a');
+  $('vadd').classList.toggle('hide',!!u.vid);
   if(a.dataset.k!==mk){a.dataset.k=mk;
     if(showVid){a.classList.add('has');a.innerHTML=`<span class="vbtn" id="vchg">Change video</span>`+emb(u.vid);a.style.background='#000'}
     else{a.style.background='';a.classList.toggle('has',!!im);
@@ -325,7 +325,7 @@ $('edit').onclick=setup;
 $('art').onclick=e=>{
   const u=cur().u;
   if(e.target.id==='vchg'){u.vid='';save();$('art').dataset.k='';rate();return}
-  if(S.step>0&&u.vid)return;
+  if(u.vid)return;
   $('file').click()};
 $('vadd').onsubmit=e=>{e.preventDefault();const id=ytId($('vurl').value);
   if(!id){$('vurl').value='';$('vurl').placeholder='That link didn\'t look like a YouTube link';return}
@@ -415,7 +415,8 @@ const tot=r=>CATS.reduce((s,c)=>s+(r[c.k]||0)*c.w,0);
 const VID=true;
 function slot(u,step){
   const im=src(u),art=im?`<img alt="${esc(label(u))}" src="${im}">`:'<div class="need"><span class="mute">No art</span></div>';
-  if(step===0)return art;
+  if(VID&&u.vid)return emb(u.vid);
+  if(step===0&&!VID)return art;
   if(!VID)return art+`<a class="watch wl" href="${yt(u)}" target="_blank" rel="noopener">▶ Watch</a>`;
   if(u.vid)return emb(u.vid);
   return `<form class="need" data-ix="${S.umas.indexOf(u)}"><a class="watch" href="${yt(u)}" target="_blank" rel="noopener">▶ Find on YouTube</a><input inputmode="url" autocomplete="off" placeholder="Paste Short link"><button class="btn" type="submit">Save</button></form>`;
@@ -428,7 +429,7 @@ function cmp(){
   $('cq').innerHTML=`${esc(c.n)} <em style="color:var(--pink);font-size:15px;font-style:normal">×${c.w}</em>`;
   $('cinfo').textContent=`Blind check · pair ${k.p+1} of ${P}`;
   $('cfill').style.width=((k.p*4+S.step)/(P*4)*100)+'%';
-  const key=k.p+'|'+(S.step===0?'a':'v')+'|'+(A.vid||'')+(B.vid||'');
+  const key=k.p+'|'+(A.vid||'')+'|'+(B.vid||'');
   if(key!==cmpKey){cmpKey=key;
     $('cols').innerHTML=[['A',A],['B',B]].map(([t,u])=>`<div class="col"><div class="lab">${t}<span>${esc(u.name)} · ${esc(u.outfit)}</span></div><div class="slot">${slot(u,S.step)}</div></div>`).join('');}
   $('pick').innerHTML=[['A','A is better'],['=','Equal'],['B','B is better']].map(([v,t])=>`<button data-j="${v}" class="${jj===v?'on':''}">${t}</button>`).join('');
