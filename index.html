@@ -227,23 +227,25 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const score=u=>CATS.reduce((s,c)=>s+(u.r[c.k]||0)*c.w,0);
 const STEP=0.1,HITS=3,EQ=0.25;
 const cl=v=>Math.min(5,Math.max(1,v));
-const val=(u,k)=>u.a&&u.a[k]!=null?u.a[k]:(u.r[k]?cl(u.r[k]+((S.off||{})[k]||0)):0);
+const fromRaw=(r,k)=>{const n=(S.off||{})[k];return !n?r:typeof n==='number'?cl(r+n):cl(3+(r-n.m)*n.s)};
+const val=(u,k)=>u.a&&u.a[k]!=null?u.a[k]:(u.r[k]?fromRaw(u.r[k],k):0);
 const ascore=u=>CATS.reduce((s,c)=>s+val(u,c.k)*c.w,0);
 const f1=x=>(Math.round(x*10)/10).toFixed(1),f2=x=>(Math.round(x*100)/100).toFixed(2);
+// Center a set of values on 3 without clamping anyone: shift, and only if that would push the
+// highest above 5 or the lowest below 1, also compress the spread just enough. Order is always kept.
+function fit(vals){const m=vals.reduce((a,b)=>a+b,0)/vals.length,hi=Math.max(...vals),lo=Math.min(...vals);
+  let sc=1;if(hi-m>2)sc=Math.min(sc,2/(hi-m));if(m-lo>2)sc=Math.min(sc,2/(m-lo));return{m,s:sc}}
 function normalize(){
   S.off={};S.hits=0;
   for(const c of CATS){const R=S.umas.filter(u=>u.r[c.k]);if(!R.length)continue;
-    let off=3-R.reduce((s,u)=>s+u.r[c.k],0)/R.length;
-    for(let i=0;i<30;i++){const m=R.reduce((s,u)=>s+cl(u.r[c.k]+off),0)/R.length;if(Math.abs(m-3)<1e-4)break;off+=3-m}
-    S.off[c.k]=off;for(const u of R){u.a=u.a||{};u.a[c.k]=cl(u.r[c.k]+off)}}
+    const n=fit(R.map(u=>u.r[c.k]));S.off[c.k]=n;
+    for(const u of R){u.a=u.a||{};u.a[c.k]=3+(u.r[c.k]-n.m)*n.s}}
   save();
 }
-function recenter(){ // shift current (possibly nudged) values so each category averages 3 again
+function recenter(){ // re-fit current (possibly nudged) values so each category averages 3 again, keeping order
   for(const c of CATS){const R=S.umas.filter(u=>u.r[c.k]);if(!R.length)continue;
     for(const u of R){u.a=u.a||{};if(u.a[c.k]==null)u.a[c.k]=val(u,c.k)}
-    const base=R.map(u=>u.a[c.k]);let off=0;
-    for(let i=0;i<30;i++){const m=base.reduce((s,v)=>s+cl(v+off),0)/R.length;if(Math.abs(m-3)<1e-4)break;off+=3-m}
-    R.forEach((u,i)=>u.a[c.k]=cl(base[i]+off));S.off[c.k]=(S.off[c.k]||0)+off}
+    const n=fit(R.map(u=>u.a[c.k]));for(const u of R)u.a[c.k]=3+(u.a[c.k]-n.m)*n.s;}
 }
 const avg=k=>{const R=S.umas.filter(u=>u.r[k]);return R.length?R.reduce((s,u)=>s+val(u,k),0)/R.length:0};
 const done=u=>CATS.every(c=>u.r[c.k]);
@@ -322,7 +324,7 @@ function fwd(){
 let lock=false;
 $('stars').onclick=e=>{
   const b=e.target.closest('button[data-v]');if(!b||lock)return;
-  cur().r[CATS[S.step].k]=+b.dataset.v;{const u=cur().u,k=CATS[S.step].k;if(u.a)u.a[k]=cl(+b.dataset.v+((S.off||{})[k]||0));}save();
+  cur().r[CATS[S.step].k]=+b.dataset.v;{const u=cur().u,k=CATS[S.step].k;if(u.a)u.a[k]=fromRaw(+b.dataset.v,k);}save();
   for(const x of $('stars').children)x.classList.toggle('on',x===b);
   lock=true;setTimeout(()=>{lock=false;fwd()},220);
 };
@@ -365,7 +367,7 @@ function results(){
   if(!S.frozen&&!(S.chk&&S.chk.applied&&!S.chk.undone)&&S.umas.some(done)){for(const u of S.umas)u.a=null;normalize()}
   const R=ranked();
   const left=S.umas.filter(u=>!done(u)).length;
-  $('calib').innerHTML=S.off?`Each category is shifted so it averages 3 (now: ${CATS.map(c=>`${c.n} ${f2(avg(c.k))}`).join(' · ')}). Bars show the adjusted 1–5 value; the big number is the weighted total. Sanity checks only adjust values when a pick disagrees with them — boundary hits so far: <b>${S.hits||0}</b> of ${HITS}${(S.hits||0)>=HITS?' (calibration done)':''}.`:'';
+  $('calib').innerHTML=S.off?`Each category is shifted so it averages 3, and squeezed only if needed to stay within 1–5, so the order never changes (now: ${CATS.map(c=>`${c.n} ${f2(avg(c.k))}`).join(' · ')}). Bars show the adjusted 1–5 value; the big number is the weighted total. Sanity checks only adjust values when a pick disagrees with them — boundary hits so far: <b>${S.hits||0}</b> of ${HITS}${(S.hits||0)>=HITS?' (calibration done)':''}.`:'';
   $('resMsg').textContent=left?`${left} uma${left>1?'s are':' is'} still missing ratings — their totals are partial.`:'';
   let rank=0,prev=null;
   $('board').innerHTML=R.map((u,j)=>{
@@ -496,6 +498,7 @@ $('keepAll').onclick=()=>{const k=S.chk;if(!k.applied||k.undone)return;
   for(const ix in k.before)S.umas[+ix].a={...k.before[ix]};S.hits=Math.max(0,(S.hits||0)-(k.hitsAdded||0));k.undone=true;save();
   $('keepAll').classList.add('hide');$('keepMsg').textContent='Check undone — values restored.'};
 if(!S.off&&S.umas.some(done))normalize();
+if(S.off&&Object.values(S.off).some(v=>typeof v==='number')&&!(S.chk&&S.chk.applied&&!S.chk.undone)){for(const u of S.umas)u.a=null;normalize()}
 if(!S.rm1){const RM=['Cesario','Bamboo Memory'];
   if(S.off)for(const u of S.umas)for(const c of CATS)if(u.r[c.k]){u.a=u.a||{};if(u.a[c.k]==null)u.a[c.k]=val(u,c.k)}
   S.umas=S.umas.filter(u=>!RM.includes(u.name));S.chk=null;S.i=Math.min(S.i||0,S.umas.length-1);
