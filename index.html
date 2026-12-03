@@ -426,7 +426,7 @@ let tol=0.5;
 const catOf=k=>CATS.find(c=>c.k===k);
 function chk(){
   $('tol').innerHTML=TOL.map(t=>`<button data-t="${t.v}" class="${t.v===tol?'on':''}">${t.n}</button>`).join('');
-  const P=makePairs(tol);
+  const P=makePairs(tol);window.__P=P;
   const cnt=CATS.map(c=>`${c.n} ${P.filter(p=>p.k===c.k).length}`).join(' · ');
   $('plist').innerHTML=P.length?`<p class="mute" style="margin:0">${cnt}</p>`+P.slice(0,40).map(p=>{const A=S.umas[p.a],B=S.umas[p.b];return `<div class="pair"><div class="nm">${esc(A.name)}<small>${esc(A.outfit)}</small></div><div class="vs">${catOf(p.k).n}<br>${f2(val(A,p.k))} vs ${f2(val(B,p.k))}</div><div class="nm">${esc(B.name)}<small>${esc(B.outfit)}</small></div></div>`}).join('')+(P.length>40?`<p class="mute">…and ${P.length-40} more</p>`:''):'<p class="mute">No close matchups at this range. Try a wider one.</p>';
   $('chkGo').disabled=!P.length;$('chkGo').style.opacity=P.length?1:.4;
@@ -440,7 +440,7 @@ $('toChk').onclick=chk;$('chkBack').onclick=results;$('chkAgain').onclick=chk;$(
 $('chkRes').onclick=chkOut;
 $('chkGo').onclick=()=>{
   if(S.chk&&S.chk.applied)S.locked=true;
-  const P=makePairs(tol);if(!P.length)return;
+  const P=(window.__P||makePairs(tol)).slice();if(!P.length)return;
   for(let i=P.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[P[i],P[j]]=[P[j],P[i]]}
   S.chk={on:true,finished:false,p:0,j:{},pairs:P.map(p=>({a:p.a,b:p.b,k:p.k,order:Math.random()<.5?[p.a,p.b]:[p.b,p.a]}))};
   cmpKey='';save();cmp();
