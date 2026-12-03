@@ -125,7 +125,7 @@ body.rating header,body.rating main{display:none}
 </style>
 </head>
 <body>
-<header><h1>Uma Animation Rater</h1><p>Outfit ×4 · Unique ×3 · G1 Win ×2 · Win ×1 — max 50</p></header>
+<header><h1>Uma Animation Rater</h1><p>Outfit ×4 · Unique ×3 · G1 Win ×2 · Win ×1 — max 50 · <span style="opacity:.7">v8</span></p></header>
 <section id="rate" class="hide">
   <div class="tbar">
     <div class="meta"><b id="uname"></b><span id="outfit"></span></div>
@@ -499,6 +499,7 @@ $('keepAll').onclick=()=>{const k=S.chk;if(!k.applied||k.undone)return;
   $('keepAll').classList.add('hide');$('keepMsg').textContent='Check undone — values restored.'};
 if(!S.off&&S.umas.some(done))normalize();
 if(S.off&&Object.values(S.off).some(v=>typeof v==='number')&&!(S.chk&&S.chk.applied&&!S.chk.undone)){for(const u of S.umas)u.a=null;normalize()}
+if(!S.fix2){for(const u of S.umas)u.a=null;S.off=null;S.chk=null;S.hits=0;if(S.umas.some(done))normalize();S.fix2=true;save()}
 if(!S.rm1){const RM=['Cesario','Bamboo Memory'];
   if(S.off)for(const u of S.umas)for(const c of CATS)if(u.r[c.k]){u.a=u.a||{};if(u.a[c.k]==null)u.a[c.k]=val(u,c.k)}
   S.umas=S.umas.filter(u=>!RM.includes(u.name));S.chk=null;S.i=Math.min(S.i||0,S.umas.length-1);
