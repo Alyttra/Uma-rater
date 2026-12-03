@@ -417,7 +417,7 @@ function makePairs(tol){
     const R=S.umas.map((u,ix)=>({ix,v:val(u,c.k)})).filter(x=>S.umas[x.ix].r[c.k]).sort((a,b)=>b.v-a.v);
     const cand=[];
     for(let a=0;a<R.length;a++)for(let b=a+1;b<R.length;b++){const d=R[a].v-R[b].v;if(d>tol)break;cand.push({a:R[a].ix,b:R[b].ix,d,k:c.k})}
-    cand.sort((x,y)=>x.d-y.d);const used=new Set();
+    for(let i=cand.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[cand[i],cand[j]]=[cand[j],cand[i]]}const used=new Set();
     for(const p of cand){if(used.has(p.a)||used.has(p.b))continue;used.add(p.a);used.add(p.b);out.push(p)}
   }
   return out;
