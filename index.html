@@ -178,6 +178,9 @@ body.rating header,body.rating main{display:none}
   <p class="mute" id="calib" style="font-size:14px"></p><p class="msg" id="resMsg"></p>
   <div id="expBox" class="hide card" style="margin-top:12px"><p class="mute" style="margin-top:0">Copy this code, then paste it into Import on the phone version to bring your ratings over.</p><textarea id="expTxt" readonly style="min-height:120px"></textarea><div class="row" style="margin-top:8px"><button class="btn" id="expCopy">Copy code</button></div></div>
   <div class="board" id="board"></div>
+  <details id="bk" class="card" style="margin-top:16px"><summary style="cursor:pointer;font-weight:600;min-height:32px">Backups</summary>
+  <p class="mute" style="font-size:14px">Saved automatically before any site update, import or reset changes your data (last 10). Restoring first backs up what you have now, so it can be undone too.</p>
+  <div id="bkList"></div><p class="msg" id="bkMsg"></p></details>
 </section>
 <section id="chk" class="hide">
   <div class="row" style="justify-content:space-between"><h2>Sanity check</h2><button class="ghost" id="chkBack">Back to results</button></div>
@@ -217,7 +220,11 @@ const emb=id=>`<iframe src="https://www.youtube-nocookie.com/embed/${id}?playsin
 const label=u=>u.outfit?`${u.name} (${u.outfit})`:u.name;
 const line=u=>label(u)+(u.date?': '+u.date:'');
 let S={umas:[],i:0,step:0};
-try{const r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)}catch(e){}
+let RAW0=null;try{const r=localStorage.getItem(KEY);RAW0=r;if(r)S=JSON.parse(r)}catch(e){}
+const BKEY=KEY+'-backups';
+const bList=()=>{try{return JSON.parse(localStorage.getItem(BKEY)||'[]')}catch(e){return[]}};
+function backup(raw,why){if(!raw)return;try{const L=bList();if(L.length&&L[0].d===raw)return;L.unshift({t:Date.now(),why,d:raw});while(L.length>10)L.pop();localStorage.setItem(BKEY,JSON.stringify(L))}catch(e){}}
+const snap=why=>{try{backup(localStorage.getItem(KEY),why)}catch(e){}};
 if(!S.umas.length){S.umas=DEFAULT.split('\n').map(l=>({...parse(l),r:{},img:''}));S.i=0}
 const VIDS={"Daiichi Ruby (Splendid Ruby)": "_LcRACbOsoA", "Symboli Kris S (Onyx Soldier)": "XjVUMzV_m4U", "Sakura Chiyono O (Fleur Enneigée)": "BasRQ5iyHzg", "Neo Universe (Universe-Naut)": "EK3i1nHIcXY", "Hishi Amazon (Hungry Veil)": "23eKfV1PDYI", "Silence Suzuka (Emerald Tidings)": "vsHqgIJZIJ4", "Gold Ship (La mode 564)": "N6RcTgNt0cA", "Cheval Grand (Grand itinéraire)": "myvC6buz__g", "Vivlos (Voyage étincelant)": "BBtK3KIR_Lg", "Duramente (Red in Black)": "Dd5Ta5rnMKU", "Daiichi Ruby (Flowing Blue)": "gPsLD6ZH9ss", "North Flight (Looking Fly!)": "mw9VvxM-3Pg", "Calstone Light O (Straight Path of Truth)": "RWoeEZEaz6o", "Eishin Flash (Reines Plätschern)": "s6oVlCg2h8o", "Hokko Tarumae (Pastel Marine Local Idol)": "ecNmuNjhh0A", "Gentildonna (Regina dei fiori)": "7OMzZCpyw6c", "Zenno Rob Roy (Inlaid Stories)": "Udq_6MlnxMg", "Neo Universe (Like \"ZEER\")": "YlDkqqkX23Q", "Cesario (Future Weaver)": "zHGTcFRpLU0", "Durandal (Chevalier fidèle)": "ChmHfxmo1Ag", "Admire Vega (Glacialis Vega)": "3OXF8ZuCRhg", "Win Variation (Dramatic Tutu)": "vf46MRxC9Oc", "Maruzensky (Celebrating Godspeed Celestial Maiden)": "arL2bs9MHLk", "Furioso (Auspicious Star, Home in Glory)": "sZhz1EHhCsU", "Aston Machan (Sugar Candy That Won't Melt)": "nfKOAakN1yM", "Yamanin Zephyr (Sugary Wild)": "c2D1IoT5FfA", "Copano Rickey (Dazzling☆Fortune Robe)": "K_kUcH-zgso", "Verxina (Le beau sommet)": "mOpYchcHcIg", "Gold City (Boho Flare)": "Hpb3p1cm6Rc", "Fusaichi Pandora (Assorted Cuteness♡)": "6MIAQ3oae5g", "Satono Crown (Sunny Isle Splendor)": "3S9svtrsR5A", "Cheval Grand (Summer-Calm Navy Drop)": "gPuDpFS_iPA", "Vivlos (Éclat d… (swimsuit))": "1vWFVf6KDzA", "Still in Love (Scarlet-Hearted Vow Robe)": "UGix3qYz43g", "Espoir City (Red Devil Gear)": "aeCORim7iE4", "Transcend (Twilight Neo-Kagura)": "BUGVJUM7_Gg", "Wonder Acute (Soft Lantern: Hot-Spring Attire)": "ob6NeHyosSU", "Buena Vista (Heroína Inocente)": "miSnElrf3Rs", "Taiki Shuttle (Baa Baa Patisserie)": "m_NkDbcMH9k", "Almond Eye (The Changer)": "_iHscZqSJ1U", "North Flight (Aqua-Blue Flash)": "2s0miRlKkwA", "Lucky Lilac (Garb of the Unbending Will)": "ZzvzOC8_h2E", "Admire Groove (Glacial Queen)": "92AV2hetJ1g", "Red Desire (Divine Raiment)": "tzJ5wdhRVcw", "Manhattan Cafe (Mystic Rose)": "kiDuBb6i7wk", "Curren Bouquetd'or (Flower-Bearing Couture)": "th41IYnPFfk", "Fusaichi Pandora (Snatchin Hearts♡)": "nRs53er_s9k", "Symboli Rudolf (Adamant Sovereign)": "pw0XJFNoFKQ", "Daring Tact (Regalia of White Light)": "WqXtE7bn4IM"};
 for(const u of S.umas){const l=u.outfit?`${u.name} (${u.outfit})`:u.name;if(!u.vid&&VIDS[l])u.vid=VIDS[l]}
@@ -267,6 +274,7 @@ $('go').onclick=()=>{
 };
 $('toRes').onclick=results;
 $('impGo').onclick=()=>{
+  snap('Before import');
   let d;try{d=JSON.parse($('impTxt').value.trim())}catch(e){$('setupMsg').textContent='That code could not be read — copy the whole export code and try again.';return}
   const by=Object.fromEntries(S.umas.map(u=>[label(u).toLowerCase(),u]));let n=0;
   for(const x of (d.umas||[]).filter(x=>!['Cesario','Bamboo Memory'].includes(x.name))){const lab=(x.outfit?`${x.name} (${x.outfit})`:x.name).toLowerCase();let u=by[lab];
@@ -364,7 +372,8 @@ function ranked(){
   return S.umas.map((u,ix)=>({...u,ix,t:Math.round(ascore(u)*100)/100})).sort((a,b)=>b.t-a.t||val(b,'uniq')-val(a,'uniq')||val(b,'art')-val(a,'art')||val(b,'g1')-val(a,'g1'));
 }
 function results(){
-  if(!S.frozen&&!(S.chk&&S.chk.applied&&!S.chk.undone)&&S.umas.some(done)){for(const u of S.umas)u.a=null;normalize()}
+  if(S.chk&&S.chk.applied)S.locked=true;
+  if(!S.locked&&!S.frozen&&!(S.chk&&S.chk.applied&&!S.chk.undone)&&S.umas.some(done)){for(const u of S.umas)u.a=null;normalize()}
   const R=ranked();
   const left=S.umas.filter(u=>!done(u)).length;
   $('calib').innerHTML=S.off?`Each category is shifted so it averages 3, and squeezed only if needed to stay within 1–5, so the order never changes (now: ${CATS.map(c=>`${c.n} ${f2(avg(c.k))}`).join(' · ')}). Bars show the adjusted 1–5 value; the big number is the weighted total. Sanity checks only adjust values when a pick disagrees with them — boundary hits so far: <b>${S.hits||0}</b> of ${HITS}${(S.hits||0)>=HITS?' (calibration done)':''}.`:'';
@@ -378,7 +387,7 @@ function results(){
       <div class="bars">${['art','uniq','g1','win'].map(k=>CATS.find(c=>c.k===k)).map(c=>{const v=val(S.umas[u.ix],c.k);return `<div class="bar"><span>${c.n}</span><div><i style="width:${v/5*100}%"></i></div><span>${v?f2(v):'–'}</span></div>`}).join('')}</div></div>
     <div class="tot">${f1(u.t)}<small> / ${MAX}</small></div></div>`}).join('');
   for(const im of $('board').querySelectorAll('img[data-i]'))im.src=src(S.umas[+im.dataset.i]);
-  show('results');
+  renderBk();show('results');
 }
 $('back').onclick=()=>{const g=firstGap();if(g)[S.i,S.step]=g;rate()};
 $('exp').onclick=()=>{
@@ -386,9 +395,16 @@ $('exp').onclick=()=>{
   $('expTxt').value=t;$('expBox').classList.remove('hide');$('expTxt').focus();$('expTxt').select();
 };
 $('expCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('expTxt').value);$('resMsg').textContent='Export code copied.'}catch(e){$('expTxt').select();$('resMsg').textContent='Copy was blocked — the code is selected, copy it manually.'}};
+function renderBk(){const L=bList();$('bk').querySelector('summary').textContent=`Backups (${L.length})`;
+  $('bkList').innerHTML=L.length?L.map((b,i)=>{let n=0;try{n=JSON.parse(b.d).umas.filter(u=>u.r&&Object.keys(u.r).length).length}catch(e){}
+    return `<div class="crow"><span>${new Date(b.t).toLocaleString()}<br><span class="mute">${esc(b.why)} · ${n} rated</span></span><button class="ghost small" data-bk="${i}">Restore</button></div>`}).join(''):'<p class="mute">No backups yet.</p>'}
+let bkArm=-1,bkT=0;
+$('bkList').onclick=e=>{const b=e.target.closest('button[data-bk]');if(!b)return;const i=+b.dataset.bk;
+  if(bkArm!==i||Date.now()-bkT>4000){bkArm=i;bkT=Date.now();$('bkMsg').textContent='Tap Restore again within 4 s to confirm.';return}
+  const L=bList(),d=L[i].d;snap('Before restoring a backup');try{localStorage.setItem(KEY,d)}catch(e){$('bkMsg').textContent='Could not restore.';return}location.reload()};
 let rnArm=0;
 $('renorm').onclick=()=>{if(Date.now()-rnArm>4000){rnArm=Date.now();$('resMsg').textContent='Tap "Reset to averages" again within 4 s to discard all sanity-check nudges and re-center from your raw ratings.';return}
-  rnArm=0;for(const u of S.umas)u.a=null;normalize();results();$('resMsg').textContent='Re-centered from your raw ratings.'};
+  rnArm=0;snap('Before Reset to averages');for(const u of S.umas)u.a=null;normalize();results();$('resMsg').textContent='Re-centered from your raw ratings.'};
 $('copy').onclick=async()=>{
   const t=ranked().map((u,j)=>{const x=S.umas[u.ix];return `${j+1}. ${label(u)} — ${f1(u.t)}/${MAX} (Outfit ${f2(val(x,'art'))}, Unique ${f2(val(x,'uniq'))}, G1 ${f2(val(x,'g1'))}, Win ${f2(val(x,'win'))})`}).join('\n');
   try{await navigator.clipboard.writeText(t);$('resMsg').textContent='Copied.'}catch(e){$('resMsg').textContent='Copy was blocked here — long-press to select the list instead.'}
@@ -423,6 +439,7 @@ $('tol').onclick=e=>{const b=e.target.closest('button[data-t]');if(b){tol=+b.dat
 $('toChk').onclick=chk;$('chkBack').onclick=results;$('chkAgain').onclick=chk;$('chkToRes').onclick=results;
 $('chkRes').onclick=chkOut;
 $('chkGo').onclick=()=>{
+  if(S.chk&&S.chk.applied)S.locked=true;
   const P=makePairs(tol);if(!P.length)return;
   for(let i=P.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[P[i],P[j]]=[P[j],P[i]]}
   S.chk={on:true,finished:false,p:0,j:{},pairs:P.map(p=>({a:p.a,b:p.b,k:p.k,order:Math.random()<.5?[p.a,p.b]:[p.b,p.a]}))};
@@ -478,7 +495,7 @@ function applyChk(){
       if(jv==='='){const mv=STEP*(1+gap),m=(a0+b0)/2;A.a=A.a||{};B.a=B.a||{};A.a[key]=a0>m?Math.max(m,a0-mv):Math.min(m,a0+mv);B.a[key]=b0>m?Math.max(m,b0-mv):Math.min(m,b0+mv)}
       else{const amt=had==='='?STEP:2*STEP*(1+gap),[W,Lo]=jv==='A'?[A,B]:[B,A];bump(W,key,amt);bump(Lo,key,-amt)}}
     k.log[j]=[a0,val(A,key),b0,val(B,key),had]});
-  k.hitsAdded=hits;S.hits=(S.hits||0)+hits;k.applied=true;save();
+  k.hitsAdded=hits;S.hits=(S.hits||0)+hits;k.applied=true;S.locked=true;save();
 }
 function chkOut(){
   applyChk();
@@ -505,6 +522,8 @@ if(!S.rm1){const RM=['Cesario','Bamboo Memory'];
   S.umas=S.umas.filter(u=>!RM.includes(u.name));S.chk=null;S.i=Math.min(S.i||0,S.umas.length-1);
   S.rm1=true;if(S.off)recenter();save()}
 if(S.chk&&S.chk.on){if(!S.chk.j||!S.chk.pairs[0]||!S.chk.pairs[0].k){S.chk.on=false;results()}else cmp()}else if(S.umas.every(done))results();else{if(S.step==null){const g=firstGap();if(g)[S.i,S.step]=g}rate()}
+try{if(RAW0&&localStorage.getItem(KEY)!==RAW0)backup(RAW0,'Before a site update changed your data')}catch(e){}
+renderBk();
 }
 </script>
 </body>
