@@ -180,7 +180,7 @@ body.rating header,body.rating main{display:none}
 </section>
 <section id="chk" class="hide">
   <div class="row" style="justify-content:space-between"><h2>Sanity check</h2><button class="ghost" id="chkBack">Back to results</button></div>
-  <p class="mute">Pairs of umas whose totals are tied or close are shown side by side, blind — no ratings or scores on screen, order shuffled. For each part you just pick which is better, or equal. Each pick nudges the values a little (winner up, loser down) and the results show every change.</p>
+  <p class="mute">Pairs of umas whose totals are tied or close are shown side by side, blind — no ratings or scores on screen, order shuffled. For each part you just pick which is better, or equal. Values only change when a pick disagrees with them, and the results show every change.</p>
   <div class="chips" id="tol"></div>
   <div class="plist" id="plist"></div>
   <div class="row"><button class="btn" id="chkGo">Start blind check</button><button class="ghost hide" id="chkRes">See last check</button></div>
@@ -222,7 +222,7 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const score=u=>CATS.reduce((s,c)=>s+(u.r[c.k]||0)*c.w,0);
-const STEP=0.1,HITS=3;
+const STEP=0.1,HITS=3,EQ=0.25;
 const cl=v=>Math.min(5,Math.max(1,v));
 const val=(u,k)=>u.a&&u.a[k]!=null?u.a[k]:(u.r[k]?cl(u.r[k]+((S.off||{})[k]||0)):0);
 const ascore=u=>CATS.reduce((s,c)=>s+val(u,c.k)*c.w,0);
@@ -354,7 +354,7 @@ function ranked(){
 function results(){
   const R=ranked();
   const left=S.umas.filter(u=>!done(u)).length;
-  $('calib').innerHTML=S.off?`Each category is shifted so it averages 3 (now: ${CATS.map(c=>`${c.n} ${f2(avg(c.k))}`).join(' · ')}). Bars show the adjusted 1–5 value; the big number is the weighted total. Sanity checks nudge values by ${STEP} per pick — boundary hits so far: <b>${S.hits||0}</b> of ${HITS}${(S.hits||0)>=HITS?' (calibration done)':''}.`:'';
+  $('calib').innerHTML=S.off?`Each category is shifted so it averages 3 (now: ${CATS.map(c=>`${c.n} ${f2(avg(c.k))}`).join(' · ')}). Bars show the adjusted 1–5 value; the big number is the weighted total. Sanity checks only adjust values when a pick disagrees with them — boundary hits so far: <b>${S.hits||0}</b> of ${HITS}${(S.hits||0)>=HITS?' (calibration done)':''}.`:'';
   $('resMsg').textContent=left?`${left} uma${left>1?'s are':' is'} still missing ratings — their totals are partial.`:'';
   let rank=0,prev=null;
   $('board').innerHTML=R.map((u,j)=>{
@@ -460,9 +460,11 @@ function applyChk(){
     for(const u of [A,B])k.before[S.umas.indexOf(u)]={...(u.a||{})};
     k.log[j]={};
     for(const c of CATS){const jv=J[c.k];if(!jv)continue;const a0=val(A,c.k),b0=val(B,c.k);
-      if(jv==='A'){bump(A,c.k,STEP);bump(B,c.k,-STEP)}
-      else if(jv==='B'){bump(B,c.k,STEP);bump(A,c.k,-STEP)}
-      else{const m=(a0+b0)/2;A.a=A.a||{};B.a=B.a||{};A.a[c.k]=a0>m?Math.max(m,a0-STEP):Math.min(m,a0+STEP);B.a[c.k]=b0>m?Math.max(m,b0-STEP):Math.min(m,b0+STEP)}
+      const d=a0-b0,had=Math.abs(d)<=EQ?'=':d>0?'A':'B';
+      if(jv!==had){
+        if(jv==='=' ){const m=(a0+b0)/2;A.a=A.a||{};B.a=B.a||{};A.a[c.k]=a0>m?Math.max(m,a0-STEP):Math.min(m,a0+STEP);B.a[c.k]=b0>m?Math.max(m,b0-STEP):Math.min(m,b0+STEP)}
+        else{const amt=had==='='?STEP:2*STEP,[W,Lo]=jv==='A'?[A,B]:[B,A];bump(W,c.k,amt);bump(Lo,c.k,-amt)}
+      }
       k.log[j][c.k]=[a0,val(A,c.k),b0,val(B,c.k)]}});
   k.hitsAdded=hits;S.hits=(S.hits||0)+hits;k.applied=true;save();
 }
@@ -473,12 +475,13 @@ function chkOut(){
     const A=S.umas[p.order[0]],B=S.umas[p.order[1]],J=k.j[j]||{},L=k.log[j]||{};
     const rows=CATS.map(c=>{const jv=J[c.k];if(!jv)return `<div class="crow"><span>${c.n}: <span class="mute">skipped</span></span><span></span></div>`;
       const [a0,a1,b0,b1]=L[c.k];n++;
-      const had=Math.abs(a0-b0)<0.25?'=':a0>b0?'A':'B',ok=had===jv;if(ok)agree++;
+      const had=Math.abs(a0-b0)<=EQ?'=':a0>b0?'A':'B',ok=had===jv;if(ok)agree++;
+      const tagT=ok?'✓ agreed':jv==='='?'⇄ evened':had==='='?'⇄ nudged':'⇄ flipped';
       const said=jv==='A'?`${esc(A.name)} better`:jv==='B'?`${esc(B.name)} better`:'equal';
-      return `<div class="crow"><span>${c.n}: ${said}<br><span class="mute">A ${f2(a0)}→${f2(a1)} · B ${f2(b0)}→${f2(b1)}</span></span><span class="${ok?'ok':'bad'}">${ok?'✓ agreed':'⇄ nudged'}</span></div>`}).join('');
+      return `<div class="crow"><span>${c.n}: ${said}<br><span class="mute">A ${f2(a0)}→${f2(a1)} · B ${f2(b0)}→${f2(b1)}</span></span><span class="${ok?'ok':'bad'}">${tagT}</span></div>`}).join('');
     return `<div class="pair" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><div class="nm">A · ${esc(A.name)}<small>${esc(A.outfit)} · now ${f1(ascore(A))}</small></div><div class="nm" style="text-align:right">B · ${esc(B.name)}<small>${esc(B.outfit)} · now ${f1(ascore(B))}</small></div></div>${rows}</div>`}).join('');
   const h=S.hits||0;
-  $('chkSum').innerHTML=n?`Your picks agreed with the existing values ${agree} of ${n} times (${Math.round(agree/n*100)}%). Every pick has been applied: winners +${STEP}, losers −${STEP}, "equal" pulls both ${STEP} toward each other. This check hit a 1 or 5 boundary <b>${k.hitsAdded}</b> time${k.hitsAdded===1?'':'s'} — total <b>${h}</b> of ${HITS}. ${h>=HITS?'Calibration target reached.':'Run more checks to keep refining.'}`:'No picks were made.';
+  $('chkSum').innerHTML=n?`Your picks agreed with the existing values ${agree} of ${n} times (${Math.round(agree/n*100)}%). Only disagreements moved anything: "equal" on two different values pulls both ${STEP} toward each other; picking one that was tied moves it up ${STEP} and the other down ${STEP}; picking one that was lower moves it up ${f1(2*STEP)} and the other down ${f1(2*STEP)}. This check hit a 1 or 5 boundary <b>${k.hitsAdded}</b> time${k.hitsAdded===1?'':'s'} — total <b>${h}</b> of ${HITS}. ${h>=HITS?'Calibration target reached.':'Run more checks to keep refining.'}`:'No picks were made.';
   $('keepAll').textContent='Undo this check';$('keepAll').classList.toggle('hide',!!k.undone||!n);
   show('chkout');
 }
