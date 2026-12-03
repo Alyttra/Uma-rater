@@ -148,7 +148,7 @@ body.rating header,body.rating main{display:none}
 <section id="cmp" class="hide">
   <div class="tbar">
     <div class="meta"><b id="cq"></b><span id="cinfo"></span></div>
-    <button class="mini" id="cStop">Stop</button>
+    <button class="mini" id="cStop">Finish</button>
   </div>
   <div class="pbar"><i id="cfill"></i></div>
   <div class="cols" id="cols"></div>
@@ -181,7 +181,7 @@ body.rating header,body.rating main{display:none}
 </section>
 <section id="chk" class="hide">
   <div class="row" style="justify-content:space-between"><h2>Sanity check</h2><button class="ghost" id="chkBack">Back to results</button></div>
-  <p class="mute">Pairs of umas whose totals are tied or close are shown side by side, blind — no ratings or scores on screen, order shuffled. For each part you just pick which is better, or equal. Values only change when a pick disagrees with them, and the results show every change.</p>
+  <p class="mute">Umas whose values in one category are close are shown side by side, one category at a time, blind — no ratings or scores on screen, order shuffled. For each matchup you just pick which is better, or equal. Values only change when a pick disagrees with them, and the results show every change.</p>
   <div class="chips" id="tol"></div>
   <div class="plist" id="plist"></div>
   <div class="row"><button class="btn" id="chkGo">Start blind check</button><button class="ghost hide" id="chkRes">See last check</button></div>
@@ -384,23 +384,27 @@ $('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(t);$('resMsg').textContent='Copied.'}catch(e){$('resMsg').textContent='Copy was blocked here — long-press to select the list instead.'}
 };
 
-const TOL=[{v:1,n:'Within 1 pt'},{v:2,n:'Within 2 pts'},{v:4,n:'Within 4 pts'}];
+const TOL=[{v:0.25,n:'Within 0.25'},{v:0.5,n:'Within 0.5'},{v:1,n:'Within 1'}];
 function makePairs(tol){
-  const R=S.umas.map((u,ix)=>({ix,t:ascore(u)})).filter(x=>done(S.umas[x.ix])).sort((a,b)=>b.t-a.t);
-  const cand=[];
-  for(let a=0;a<R.length;a++)for(let b=a+1;b<R.length;b++){const d=R[a].t-R[b].t;if(d>tol)break;cand.push({a:R[a].ix,b:R[b].ix,d})}
-  cand.sort((x,y)=>x.d-y.d);
-  const used=new Set(),out=[];
-  for(const c of cand){if(used.has(c.a)||used.has(c.b))continue;used.add(c.a);used.add(c.b);out.push(c)}
+  const out=[];
+  for(const c of CATS){
+    const R=S.umas.map((u,ix)=>({ix,v:val(u,c.k)})).filter(x=>S.umas[x.ix].r[c.k]).sort((a,b)=>b.v-a.v);
+    const cand=[];
+    for(let a=0;a<R.length;a++)for(let b=a+1;b<R.length;b++){const d=R[a].v-R[b].v;if(d>tol)break;cand.push({a:R[a].ix,b:R[b].ix,d,k:c.k})}
+    cand.sort((x,y)=>x.d-y.d);const used=new Set();
+    for(const p of cand){if(used.has(p.a)||used.has(p.b))continue;used.add(p.a);used.add(p.b);out.push(p)}
+  }
   return out;
 }
-let tol=1;
+let tol=0.5;
+const catOf=k=>CATS.find(c=>c.k===k);
 function chk(){
   $('tol').innerHTML=TOL.map(t=>`<button data-t="${t.v}" class="${t.v===tol?'on':''}">${t.n}</button>`).join('');
   const P=makePairs(tol);
-  $('plist').innerHTML=P.length?P.map(p=>{const A=S.umas[p.a],B=S.umas[p.b];return `<div class="pair"><div class="nm">${esc(A.name)}<small>${esc(A.outfit)}</small></div><div class="vs">${f1(ascore(A))} vs ${f1(ascore(B))}</div><div class="nm">${esc(B.name)}<small>${esc(B.outfit)}</small></div></div>`}).join(''):'<p class="mute">No fully rated pairs at this closeness. Try a wider range.</p>';
+  const cnt=CATS.map(c=>`${c.n} ${P.filter(p=>p.k===c.k).length}`).join(' · ');
+  $('plist').innerHTML=P.length?`<p class="mute" style="margin:0">${cnt}</p>`+P.slice(0,40).map(p=>{const A=S.umas[p.a],B=S.umas[p.b];return `<div class="pair"><div class="nm">${esc(A.name)}<small>${esc(A.outfit)}</small></div><div class="vs">${catOf(p.k).n}<br>${f2(val(A,p.k))} vs ${f2(val(B,p.k))}</div><div class="nm">${esc(B.name)}<small>${esc(B.outfit)}</small></div></div>`}).join('')+(P.length>40?`<p class="mute">…and ${P.length-40} more</p>`:''):'<p class="mute">No close matchups at this range. Try a wider one.</p>';
   $('chkGo').disabled=!P.length;$('chkGo').style.opacity=P.length?1:.4;
-  $('chkGo').textContent=P.length?`Start blind check (${P.length} pair${P.length>1?'s':''})`:'Start blind check';
+  $('chkGo').textContent=P.length?`Start blind check (${P.length} matchup${P.length>1?'s':''})`:'Start blind check';
   $('chkRes').classList.toggle('hide',!(S.chk&&S.chk.finished));
   $('chkMsg').textContent=S.chk&&S.chk.p!=null&&!S.chk.finished?'You have an unfinished check — starting again replaces it.':'';
   show('chk');
@@ -411,8 +415,8 @@ $('chkRes').onclick=chkOut;
 $('chkGo').onclick=()=>{
   const P=makePairs(tol);if(!P.length)return;
   for(let i=P.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[P[i],P[j]]=[P[j],P[i]]}
-  S.chk={on:true,finished:false,p:0,side:0,j:{},pairs:P.map(p=>({a:p.a,b:p.b,old:{[p.a]:{...S.umas[p.a].r},[p.b]:{...S.umas[p.b].r}},order:Math.random()<.5?[p.a,p.b]:[p.b,p.a]}))};
-  S.step=0;cmpKey='';save();cmp();
+  S.chk={on:true,finished:false,p:0,j:{},pairs:P.map(p=>({a:p.a,b:p.b,k:p.k,order:Math.random()<.5?[p.a,p.b]:[p.b,p.a]}))};
+  cmpKey='';save();cmp();
 };
 const tot=r=>CATS.reduce((s,c)=>s+(r[c.k]||0)*c.w,0);
 const VID=true;
@@ -426,74 +430,64 @@ function slot(u,step){
 }
 let cmpKey='';
 function cmp(){
-  const k=S.chk,p=k.pairs[k.p],c=CATS[S.step],P=k.pairs.length;
-  const A=S.umas[p.order[0]],B=S.umas[p.order[1]];
-  k.j[k.p]=k.j[k.p]||{};const jj=k.j[k.p][c.k];
+  const k=S.chk,p=k.pairs[k.p],c=catOf(p.k),P=k.pairs.length;
+  const A=S.umas[p.order[0]],B=S.umas[p.order[1]],jj=k.j[k.p];
   $('cq').innerHTML=`${esc(c.n)} <em style="color:var(--pink);font-size:15px;font-style:normal">×${c.w}</em>`;
-  $('cinfo').textContent=`Blind check · pair ${k.p+1} of ${P}`;
-  $('cfill').style.width=((k.p*4+S.step)/(P*4)*100)+'%';
+  $('cinfo').textContent=`Blind check · ${k.p+1} of ${P}`;
+  $('cfill').style.width=(k.p/P*100)+'%';
   const key=k.p+'|'+(A.vid||'')+'|'+(B.vid||'');
   if(key!==cmpKey){cmpKey=key;
-    $('cols').innerHTML=[['A',A],['B',B]].map(([t,u])=>`<div class="col"><div class="lab">${t}<span>${esc(u.name)} · ${esc(u.outfit)}</span></div><div class="slot">${slot(u,S.step)}</div></div>`).join('');}
+    $('cols').innerHTML=[['A',A],['B',B]].map(([t,u])=>`<div class="col"><div class="lab">${t}<span>${esc(u.name)} · ${esc(u.outfit)}</span></div><div class="slot">${slot(u,p.k==='art'?0:1)}</div></div>`).join('');}
   $('pick').innerHTML=[['A','A is better'],['=','Equal'],['B','B is better']].map(([v,t])=>`<button data-j="${v}" class="${jj===v?'on':''}">${t}</button>`).join('');
-  const first=k.p===0&&S.step===0;$('cPrev').disabled=first;$('cPrev').style.opacity=first?.4:1;
+  const first=k.p===0;$('cPrev').disabled=first;$('cPrev').style.opacity=first?.4:1;
   $('cNext').textContent=jj?'Next':'Skip';
   show('cmp');
 }
-function cfwd(){const k=S.chk;
-  if(S.step<CATS.length-1)S.step++;
-  else if(k.p<k.pairs.length-1){k.p++;S.step=0}
-  else{k.on=false;k.finished=true;S.step=0;save();return chkOut()}
-  save();cmp();}
+function finishChk(){const k=S.chk;k.on=false;k.finished=true;save();chkOut()}
+function cfwd(){const k=S.chk;if(k.p<k.pairs.length-1){k.p++;save();cmp()}else finishChk()}
 let clock=false;
 $('pick').onclick=e=>{const b=e.target.closest('button[data-j]');if(!b||clock)return;
-  const k=S.chk;k.j[k.p][CATS[S.step].k]=b.dataset.j;save();
+  const k=S.chk;k.j[k.p]=b.dataset.j;save();
   for(const x of $('pick').children)x.classList.toggle('on',x===b);
   clock=true;setTimeout(()=>{clock=false;cfwd()},250)};
 $('cNext').onclick=cfwd;
-$('cPrev').onclick=()=>{const k=S.chk;if(S.step>0)S.step--;else if(k.p>0){k.p--;S.step=CATS.length-1}save();cmp()};
-$('cStop').onclick=()=>{S.chk.on=false;S.step=0;save();chk()};
+$('cPrev').onclick=()=>{const k=S.chk;if(k.p>0){k.p--;save();cmp()}};
+$('cStop').onclick=()=>{const k=S.chk;if(Object.keys(k.j).length){k.pairs=k.pairs.slice(0,k.p+1);finishChk()}else{k.on=false;save();chk()}};
 $('cols').addEventListener('submit',e=>{e.preventDefault();const f=e.target,id=ytId(f.querySelector('input').value);
   if(!id){f.querySelector('input').value='';f.querySelector('input').placeholder='Not a YouTube link';return}
-  S.umas[+f.dataset.ix].vid=id;save();cmp()});
+  S.umas[+f.dataset.ix].vid=id;save();cmpKey='';cmp()});
 function applyChk(){
   const k=S.chk;if(k.applied)return;
   k.before={};k.log={};let hits=0;
   const bump=(u,key,d)=>{let v=val(u,key)+d;if(v>5){v=5;hits++}else if(v<1){v=1;hits++}u.a=u.a||{};u.a[key]=v};
-  k.pairs.forEach((p,j)=>{const A=S.umas[p.order[0]],B=S.umas[p.order[1]],J=k.j[j]||{};
-    for(const u of [A,B])k.before[S.umas.indexOf(u)]={...(u.a||{})};
-    k.log[j]={};
-    for(const c of CATS){const jv=J[c.k];if(!jv)continue;const a0=val(A,c.k),b0=val(B,c.k);
-      const d=a0-b0,had=Math.abs(d)<=EQ?'=':d>0?'A':'B';
-      if(jv!==had){
-        if(jv==='=' ){const m=(a0+b0)/2;A.a=A.a||{};B.a=B.a||{};A.a[c.k]=a0>m?Math.max(m,a0-STEP):Math.min(m,a0+STEP);B.a[c.k]=b0>m?Math.max(m,b0-STEP):Math.min(m,b0+STEP)}
-        else{const amt=had==='='?STEP:2*STEP,[W,Lo]=jv==='A'?[A,B]:[B,A];bump(W,c.k,amt);bump(Lo,c.k,-amt)}
-      }
-      k.log[j][c.k]=[a0,val(A,c.k),b0,val(B,c.k)]}});
+  k.pairs.forEach((p,j)=>{const A=S.umas[p.order[0]],B=S.umas[p.order[1]],jv=k.j[j];if(!jv)return;
+    for(const u of [A,B]){const ix=S.umas.indexOf(u);if(!k.before[ix])k.before[ix]={...(u.a||{})}}
+    const key=p.k,a0=val(A,key),b0=val(B,key),d=a0-b0,had=Math.abs(d)<=EQ?'=':d>0?'A':'B';
+    if(jv!==had){
+      if(jv==='='){const m=(a0+b0)/2;A.a=A.a||{};B.a=B.a||{};A.a[key]=a0>m?Math.max(m,a0-STEP):Math.min(m,a0+STEP);B.a[key]=b0>m?Math.max(m,b0-STEP):Math.min(m,b0+STEP)}
+      else{const amt=had==='='?STEP:2*STEP,[W,Lo]=jv==='A'?[A,B]:[B,A];bump(W,key,amt);bump(Lo,key,-amt)}}
+    k.log[j]=[a0,val(A,key),b0,val(B,key),had]});
   k.hitsAdded=hits;S.hits=(S.hits||0)+hits;k.applied=true;save();
 }
 function chkOut(){
   applyChk();
   const k=S.chk;let n=0,agree=0;
-  $('chkList').innerHTML=k.pairs.map((p,j)=>{
-    const A=S.umas[p.order[0]],B=S.umas[p.order[1]],J=k.j[j]||{},L=k.log[j]||{};
-    const rows=CATS.map(c=>{const jv=J[c.k];if(!jv)return `<div class="crow"><span>${c.n}: <span class="mute">skipped</span></span><span></span></div>`;
-      const [a0,a1,b0,b1]=L[c.k];n++;
-      const had=Math.abs(a0-b0)<=EQ?'=':a0>b0?'A':'B',ok=had===jv;if(ok)agree++;
-      const tagT=ok?'✓ agreed':jv==='='?'⇄ evened':had==='='?'⇄ nudged':'⇄ flipped';
-      const said=jv==='A'?`${esc(A.name)} better`:jv==='B'?`${esc(B.name)} better`:'equal';
-      return `<div class="crow"><span>${c.n}: ${said}<br><span class="mute">A ${f2(a0)}→${f2(a1)} · B ${f2(b0)}→${f2(b1)}</span></span><span class="${ok?'ok':'bad'}">${tagT}</span></div>`}).join('');
-    return `<div class="pair" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><div class="nm">A · ${esc(A.name)}<small>${esc(A.outfit)} · now ${f1(ascore(A))}</small></div><div class="nm" style="text-align:right">B · ${esc(B.name)}<small>${esc(B.outfit)} · now ${f1(ascore(B))}</small></div></div>${rows}</div>`}).join('');
+  $('chkList').innerHTML=k.pairs.map((p,j)=>{const jv=k.j[j];if(!jv)return '';
+    const A=S.umas[p.order[0]],B=S.umas[p.order[1]],c=catOf(p.k),[a0,a1,b0,b1,had]=k.log[j];n++;
+    const ok=had===jv;if(ok)agree++;
+    const tagT=ok?'✓ agreed':jv==='='?'⇄ evened':had==='='?'⇄ nudged':'⇄ flipped';
+    const said=jv==='A'?`${esc(A.name)} better`:jv==='B'?`${esc(B.name)} better`:'equal';
+    return `<div class="pair" style="display:block"><div class="crow" style="border-top:0;padding-top:0"><span><b>${c.n}</b> · ${esc(A.name)} <span class="mute">(${esc(A.outfit)})</span> vs ${esc(B.name)} <span class="mute">(${esc(B.outfit)})</span><br>You said ${said}<br><span class="mute">${esc(A.name)} ${f2(a0)}→${f2(a1)} · ${esc(B.name)} ${f2(b0)}→${f2(b1)}</span></span><span class="${ok?'ok':'bad'}">${tagT}</span></div></div>`}).join('');
   const h=S.hits||0;
-  $('chkSum').innerHTML=n?`Your picks agreed with the existing values ${agree} of ${n} times (${Math.round(agree/n*100)}%). Only disagreements moved anything: "equal" on two different values pulls both ${STEP} toward each other; picking one that was tied moves it up ${STEP} and the other down ${STEP}; picking one that was lower moves it up ${f1(2*STEP)} and the other down ${f1(2*STEP)}. This check hit a 1 or 5 boundary <b>${k.hitsAdded}</b> time${k.hitsAdded===1?'':'s'} — total <b>${h}</b> of ${HITS}. ${h>=HITS?'Calibration target reached.':'Run more checks to keep refining.'}`:'No picks were made.';
-  $('keepAll').textContent='Undo this check';$('keepAll').classList.toggle('hide',!!k.undone||!n);
+  $('chkSum').innerHTML=n?`Your picks agreed with the existing values ${agree} of ${n} times (${Math.round(agree/n*100)}%). Only disagreements moved anything: "equal" on values more than ${EQ} apart pulls both ${STEP} toward each other; picking one of two near-tied values moves them ${STEP} apart; picking the lower one moves them ${f1(2*STEP)} each way. Boundary hits this check: <b>${k.hitsAdded}</b> — total <b>${h}</b> of ${HITS}. ${h>=HITS?'Calibration target reached.':'Run more checks to keep refining.'}`:'No picks were made.';
+  $('keepAll').textContent='Undo this check';$('keepAll').classList.toggle('hide',!!k.undone||!n);$('keepMsg').textContent='';
   show('chkout');
 }
 $('keepAll').onclick=()=>{const k=S.chk;if(!k.applied||k.undone)return;
   for(const ix in k.before)S.umas[+ix].a={...k.before[ix]};S.hits=Math.max(0,(S.hits||0)-(k.hitsAdded||0));k.undone=true;save();
   $('keepAll').classList.add('hide');$('keepMsg').textContent='Check undone — values restored.'};
 if(!S.off&&S.umas.some(done))normalize();
-if(S.chk&&S.chk.on){if(!S.chk.j){S.chk.on=false;results()}else cmp()}else if(S.umas.every(done))results();else{if(S.step==null){const g=firstGap();if(g)[S.i,S.step]=g}rate()}
+if(S.chk&&S.chk.on){if(!S.chk.j||!S.chk.pairs[0]||!S.chk.pairs[0].k){S.chk.on=false;results()}else cmp()}else if(S.umas.every(done))results();else{if(S.step==null){const g=firstGap();if(g)[S.i,S.step]=g}rate()}
 }
 </script>
 </body>
