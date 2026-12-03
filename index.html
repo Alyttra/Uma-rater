@@ -271,8 +271,8 @@ $('impGo').onclick=()=>{
   const by=Object.fromEntries(S.umas.map(u=>[label(u).toLowerCase(),u]));let n=0;
   for(const x of (d.umas||[]).filter(x=>!['Cesario','Bamboo Memory'].includes(x.name))){const lab=(x.outfit?`${x.name} (${x.outfit})`:x.name).toLowerCase();let u=by[lab];
     if(!u){u={name:x.name,outfit:x.outfit||'',date:x.date||'',r:{},img:''};S.umas.push(u);by[lab]=u}
-    if(x.r&&Object.keys(x.r).length){u.r={...x.r};n++} if(x.vid&&!u.vid)u.vid=x.vid}
-  for(const u of S.umas)u.a=null;S.off=null;if(S.umas.some(done))normalize();save();setup();$('setupMsg').textContent=`Imported ratings for ${n} uma${n===1?'':'s'}.`;
+    if(x.r&&Object.keys(x.r).length){u.r={...x.r};n++} u.a=x.a?{...x.a}:null; if(x.vid&&!u.vid)u.vid=x.vid}
+  if(d.v===2&&d.off){S.off=d.off;S.hits=d.hits||0;S.frozen=false;S.chk={applied:true,pairs:[],j:{}}}else{for(const u of S.umas)u.a=null;S.off=null;if(S.umas.some(done))normalize();}save();setup();$('setupMsg').textContent=`Imported ratings for ${n} uma${n===1?'':'s'}.`;
 };
 
 const C=()=>S.chk&&S.chk.on;
@@ -382,7 +382,7 @@ function results(){
 }
 $('back').onclick=()=>{const g=firstGap();if(g)[S.i,S.step]=g;rate()};
 $('exp').onclick=()=>{
-  const t=JSON.stringify({v:1,umas:S.umas.map(u=>({name:u.name,outfit:u.outfit,date:u.date,r:u.r,vid:u.vid||''}))});
+  const t=JSON.stringify({v:2,off:S.off||null,hits:S.hits||0,umas:S.umas.map(u=>({name:u.name,outfit:u.outfit,date:u.date,r:u.r,a:u.a||null,vid:u.vid||''}))});
   $('expTxt').value=t;$('expBox').classList.remove('hide');$('expTxt').focus();$('expTxt').select();
 };
 $('expCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('expTxt').value);$('resMsg').textContent='Export code copied.'}catch(e){$('expTxt').select();$('resMsg').textContent='Copy was blocked — the code is selected, copy it manually.'}};
