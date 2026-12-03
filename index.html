@@ -369,7 +369,7 @@ document.addEventListener('keydown',e=>{
 });
 
 function ranked(){
-  return S.umas.map((u,ix)=>({...u,ix,t:Math.round(ascore(u)*100)/100})).sort((a,b)=>b.t-a.t||val(b,'uniq')-val(a,'uniq')||val(b,'art')-val(a,'art')||val(b,'g1')-val(a,'g1'));
+  return S.umas.map((u,ix)=>({...u,ix,t:Math.round(ascore(u)*100)/100})).sort((a,b)=>b.t-a.t||val(b,'art')-val(a,'art')||val(b,'uniq')-val(a,'uniq')||val(b,'g1')-val(a,'g1')||val(b,'win')-val(a,'win'));
 }
 function results(){
   if(S.chk&&S.chk.applied)S.locked=true;
